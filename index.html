@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة اشتراكات المطاعم - Restaurant Subscriptions</title>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+    
+    <!-- html2canvas for screenshot -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <!-- jsPDF for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 50%, #1a1a1a 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+            position: relative;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(192, 192, 192, 0.05) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(212, 175, 55, 0.05) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        /* Login Screen */
+        .login-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 50%, #2d2d2d 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: all 0.5s ease;
+        }
+
+        .login-container {
+            background: linear-gradient(145deg, #2a2a2a, #1f1f1f);
+            padding: 3.5rem;
+            border-radius: 24px;
+            box-shadow: 
+                0 20px 60px rgba(0,0,0,0.5),
+                inset 0 1px 0 rgba(255,255,255,0.05),
+                0 0 0 1px rgba(192,192,192,0.1);
+            width: 90%;
+            max-width: 420px;
+            text-align: center;
+            animation: slideUp 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #c0c0c0, #d4af37, #c0c0c0);
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .login-icon {
+            font-size: 3.5rem;
+            margin-bottom: 1rem;
+            background: linear-gradient(135deg, #c0c0c0, #d4af37);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 10px rgba(212, 175, 55, 0.3));
+        }
+
+        .login-title {
+            font-size: 2rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, #e0e0e0, #c0c0c0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        .login-subtitle {
+            color: #888;
+            margin-bottom: 2.5rem;
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+
+        .login-input {
+            width: 100%;
+            padding: 16px;
+            background: #1a1a1a;
+            border: 2px solid #333;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-family: 'Cairo', sans-serif;
+            margin-bottom: 1.5rem;
+            transition: all 0.3s;
+            text-align: center;
+            direction: ltr;
+            color: #e0e0e0;
+            letter-spacing: 3px;
+        }
+
+        .login-input:focus {
+            outline: none;
+            border-color: #c0c0c0;
+            box-shadow: 0 0 20px rgba(192,192,192,0.2);
+            background: #222;
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #c0c0c0, #a0a0a0);
+            color: #1a1a1a;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: 'Cairo', sans-serif;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.5s;
+        }
+
+        .login-btn:hover::before {
+            left: 100%;
+        }
+
+        .login-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(192,192,192,0.3);
+            background: linear-gradient(135deg, #d4af37, #c0c0c0);
+        }
+
+        .login-error {
+            color: #ff4444;
+            margin-top: 1rem;
+            display: none;
+            animation: shake 0.5s;
+            font-weight: 600;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        /* Main Dashboard */
+        .dashboard {
+            display: none;
+            padding: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        .header {
+            background: linear-gradient(145deg, #2a2a2a, #1f1f1f);
+            padding: 25px 35px;
+            border-radius: 20px;
+            box-shadow: 
+                0 10px 40px rgba(0,0,0,0.3),
+                inset 0 1px 0 rgba(255,255,255,0.03),
+                0 0 0 1px rgba(192,192,192,0.1);
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #c0c0c0, #d4af37, #c0c0c0);
+        }
+
+        .header-title {
+            font-size: 1.8rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, #e0e0e0, #c0c0c0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-title i {
+            background: linear-gradient(135deg, #d4af37, #c0c0c0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header-stats {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .stat-card {
+            background: linear-gradient(145deg, #333, #2a2a2a);
+            color: #e0e0e0;
+            padding: 18px 28px;
+            border-radius: 14px;
+            text-align: center;
+            min-width: 130px;
+            box-shadow: 
+                0 5px 20px rgba(0,0,0,0.2),
+                inset 0 1px 0 rgba(255,255,255,0.03);
+            border: 1px solid rgba(192,192,192,0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #c0c0c0, transparent);
+        }
+
+        .stat-number {
+            font-size: 2.2rem;
+            font-weight: 900;
+            display: block;
+            background: linear-gradient(135deg, #d4af37, #c0c0c0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: #999;
+            margin-top: 5px;
+        }
+
+        .btn {
+            padding: 12px 28px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            font-family: 'Cairo', sans-serif;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            position: relative;
+            overflow: hidden;
+            letter-spacing: 0.5px;
+        }
+
+        .btn::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+            transition: left 0.5s;
+        }
+
+        .btn:hover::after {
+            left: 100%;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #c0c0c0, #8a8a8a);
+            color: #1a1a1a;
+            box-shadow: 0 5px 20px rgba(192,192,192,0.2);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(192,192,192,0.3);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #4a4a4a, #3a3a3a);
+            color: #c0c0c0;
+            border: 1px solid rgba(192,192,192,0.3);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #5a2a2a, #4a1a1a);
+            color: #ffaaaa;
+            border: 1px solid rgba(255,100,100,0.3);
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #5a4a2a, #4a3a1a);
+            color: #ffd700;
+            border: 1px solid rgba(212,175,55,0.3);
+        }
+
+        .btn-info {
+            background: linear-gradient(135deg, #2a3a5a, #1a2a4a);
+            color: #aaccff;
+            border: 1px solid rgba(100,150,255,0.3);
+        }
+
+        .btn-sm {
+            padding: 8px 18px;
+            font-size: 0.9rem;
+        }
+
+        .btn-icon {
+            width: 38px;
+            height: 38px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            z-index: 1001;
+            justify-content: center;
+            align-items: center;
+            animation: fadeIn 0.3s;
+            backdrop-filter: blur(5px);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: linear-gradient(145deg, #2a2a2a, #1f1f1f);
+            border-radius: 24px;
+            padding: 2.5rem;
+            width: 90%;
+            max-width: 650px;
+            max-height: 85vh;
+            overflow-y: auto;
+            animation: slideDown 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            position: relative;
+            box-shadow: 
+                0 25px 80px rgba(0,0,0,0.5),
+                inset 0 1px 0 rgba(255,255,255,0.03),
+                0 0 0 1px rgba(192,192,192,0.1);
+        }
+
+        .modal-content::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #c0c0c0, #d4af37, #c0c0c0);
+            border-radius: 24px 24px 0 0;
+        }
+
+        @keyframes slideDown {
+            from { transform: translateY(-50px) scale(0.95); opacity: 0; }
+            to { transform: translateY(0) scale(1); opacity: 1; }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding-bottom: 1.2rem;
+            border-bottom: 1px solid rgba(192,192,192,0.1);
+        }
+
+        .modal-title {
+            font-size: 1.6rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #e0e0e0, #c0c0c0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 1.8rem;
+            cursor: pointer;
+            color: #888;
+            transition: all 0.3s;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.05);
+        }
+
+        .close-btn:hover {
+            color: #ff4444;
+            background: rgba(255,68,68,0.1);
+            transform: rotate(90deg);
+        }
+
+        .form-group {
+            margin-bottom: 1.4rem;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 0.6rem;
+            font-weight: 600;
+            color: #c0c0c0;
+            font-size: 0.95rem;
+        }
+
+        .form-input, .form-select {
+            width: 100%;
+            padding: 14px;
+            background: #1a1a1a;
+            border: 2px solid #333;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-family: 'Cairo', sans-serif;
+            transition: all 0.3s;
+            color: #e0e0e0;
+        }
+
+        .form-input:focus, .form-select:focus {
+            outline: none;
+            border-color: #c0c0c0;
+            box-shadow: 0 0 20px rgba(192,192,192,0.1);
+            background: #222;
+        }
+
+        .form-input::placeholder {
+            color: #666;
+        }
+
+        /* Table Styles */
+        .table-container {
+            background: linear-gradient(145deg, #2a2a2a, #1f1f1f);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 
+                0 10px 40px rgba(0,0,0,0.3),
+                inset 0 1px 0 rgba(255,255,255,0.03),
+                0 0 0 1px rgba(192,192,192,0.1);
+            overflow-x: auto;
+            position: relative;
+        }
+
+        .table-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #c0c0c0, #d4af37, #c0c0c0);
+            border-radius: 20px 20px 0 0;
+        }
+
+        .search-box {
+            margin-bottom: 25px;
+            position: relative;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 16px 55px 16px 20px;
+            background: #1a1a1a;
+            border: 2px solid #333;
+            border-radius: 14px;
+            font-size: 1rem;
+            font-family: 'Cairo', sans-serif;
+            transition: all 0.3s;
+            color: #e0e0e0;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #c0c0c0;
+            box-shadow: 0 0 20px rgba(192,192,192,0.1);
+            background: #222;
+        }
+
+        .search-icon {
+            position: absolute;
+            right: 18px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #888;
+            font-size: 1.2rem;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 1000px;
+        }
+
+        th {
+            background: linear-gradient(135deg, #333, #2a2a2a);
+            color: #c0c0c0;
+            padding: 16px;
+            font-weight: 600;
+            text-align: right;
+            white-space: nowrap;
+            border-bottom: 2px solid #444;
+            font-size: 0.9rem;
+            letter-spacing: 0.5px;
+        }
+
+        td {
+            padding: 16px;
+            border-bottom: 1px solid #333;
+            color: #e0e0e0;
+        }
+
+        tr:hover {
+            background: rgba(192,192,192,0.02);
+        }
+
+        .status-badge {
+            padding: 6px 18px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: inline-block;
+            letter-spacing: 0.5px;
+        }
+
+        .status-active {
+            background: rgba(76, 175, 80, 0.1);
+            color: #4caf50;
+            border: 1px solid rgba(76, 175, 80, 0.3);
+        }
+
+        .status-expired {
+            background: rgba(244, 67, 54, 0.1);
+            color: #f44336;
+            border: 1px solid rgba(244, 67, 54, 0.3);
+        }
+
+        .status-expiring {
+            background: rgba(255, 152, 0, 0.1);
+            color: #ff9800;
+            border: 1px solid rgba(255, 152, 0, 0.3);
+        }
+
+        .counter {
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+
+        .counter-warning {
+            color: #ff9800;
+        }
+
+        .counter-danger {
+            color: #f44336;
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        /* Details Card */
+        .details-container {
+            background: linear-gradient(145deg, #2a2a2a, #1f1f1f);
+            border-radius: 20px;
+            padding: 30px;
+            position: relative;
+            border: 1px solid rgba(192,192,192,0.2);
+            box-shadow: 
+                0 15px 40px rgba(0,0,0,0.3),
+                inset 0 1px 0 rgba(255,255,255,0.03);
+        }
+
+        .details-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #c0c0c0, #d4af37, #c0c0c0);
+            border-radius: 20px 20px 0 0;
+        }
+
+        .details-header {
+            text-align: center;
+            margin-bottom: 25px;
+            padding-top: 10px;
+        }
+
+        .details-icon {
+            font-size: 3.5rem;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #c0c0c0, #d4af37);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 10px rgba(212, 175, 55, 0.3));
+        }
+
+        .details-restaurant-name {
+            font-size: 1.8rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, #e0e0e0, #c0c0c0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 5px;
+            line-height: 1.3;
+        }
+
+        .details-status {
+            font-weight: 600;
+            font-size: 1rem;
+            margin-top: 3px;
+        }
+
+        .details-card {
+            background: linear-gradient(145deg, #333, #2a2a2a);
+            padding: 20px;
+            border-radius: 16px;
+            margin: 15px 0;
+            border: 1px solid rgba(192,192,192,0.1);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.02);
+        }
+
+        .details-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 15px;
+            border-bottom: 1px solid rgba(192,192,192,0.05);
+            transition: all 0.3s;
+            align-items: center;
+        }
+
+        .details-row:last-child {
+            border-bottom: none;
+        }
+
+        .details-row:hover {
+            background: rgba(192,192,192,0.02);
+            border-radius: 8px;
+        }
+
+        .details-label {
+            color: #888;
+            font-weight: 600;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .details-label i {
+            font-size: 1rem;
+            width: 20px;
+            text-align: center;
+        }
+
+        .details-value {
+            color: #e0e0e0;
+            font-weight: 500;
+            font-size: 0.9rem;
+            text-align: left;
+        }
+
+        .details-value.price {
+            font-size: 1.2rem;
+            color: #d4af37;
+            font-weight: 700;
+        }
+
+        .details-value.days {
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+
+        .details-footer {
+            text-align: center;
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(192,192,192,0.1);
+            color: #888;
+            font-size: 0.8rem;
+        }
+
+        .watermark {
+            position: absolute;
+            bottom: 15px;
+            left: 15px;
+            color: rgba(192,192,192,0.04);
+            font-size: 5rem;
+            transform: rotate(-15deg);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: linear-gradient(145deg, #2a2a2a, #1f1f1f);
+            color: #e0e0e0;
+            padding: 18px 28px;
+            border-radius: 14px;
+            box-shadow: 
+                0 15px 40px rgba(0,0,0,0.5),
+                inset 0 1px 0 rgba(255,255,255,0.05);
+            display: none;
+            z-index: 2000;
+            animation: slideInRight 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            border: 1px solid rgba(192,192,192,0.2);
+            font-weight: 600;
+            min-width: 300px;
+            text-align: center;
+        }
+
+        @keyframes slideInRight {
+            from { transform: translateX(120px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .toast.show {
+            display: block;
+        }
+
+        .toast-success {
+            border-left: 4px solid #4caf50;
+        }
+
+        .toast-error {
+            border-left: 4px solid #f44336;
+        }
+
+        .toast-warning {
+            border-left: 4px solid #ff9800;
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(192,192,192,0.3);
+            border-radius: 50%;
+            border-top-color: #c0c0c0;
+            animation: spin 0.8s linear infinite;
+            margin-left: 8px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                text-align: center;
+            }
+            
+            .header-stats {
+                justify-content: center;
+            }
+            
+            .modal-content {
+                width: 95%;
+                padding: 1.5rem;
+            }
+            
+            .btn {
+                padding: 10px 20px;
+                font-size: 0.9rem;
+            }
+
+            .login-container {
+                padding: 2rem;
+            }
+            
+            .details-restaurant-name {
+                font-size: 1.5rem;
+            }
+        }
+
+        /* Scrollbar Styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #1a1a1a;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #444;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            
+            #printArea, #printArea * {
+                visibility: visible;
+            }
+            
+            #printArea {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white !important;
+                color: black !important;
+            }
+            
+            #printArea .details-container {
+                background: white !important;
+                border: 2px solid #333 !important;
+                box-shadow: none !important;
+                max-width: 100%;
+                margin: 0 auto;
+            }
+            
+            #printArea .details-card {
+                background: #f9f9f9 !important;
+                border: 1px solid #ddd !important;
+            }
+            
+            #printArea .details-label {
+                color: #555 !important;
+            }
+            
+            #printArea .details-value {
+                color: #000 !important;
+            }
+            
+            #printArea .details-restaurant-name {
+                color: #333 !important;
+                -webkit-text-fill-color: #333 !important;
+                background: none !important;
+            }
+            
+            #printArea .details-icon {
+                color: #d4af37 !important;
+                -webkit-text-fill-color: #d4af37 !important;
+                background: none !important;
+            }
+            
+            #printArea .watermark {
+                color: rgba(0,0,0,0.03) !important;
+            }
+            
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Login Screen -->
+    <div class="login-screen" id="loginScreen">
+        <div class="login-container">
+            <div class="login-icon">
+                <i class="fas fa-utensils"></i>
+            </div>
+            <div class="login-title">نظام المطاعم</div>
+            <div class="login-subtitle">Restaurant Subscription System</div>
+            <input type="password" class="login-input" id="passwordInput" placeholder="أدخل كلمة المرور" maxlength="20" autocomplete="off">
+            <button class="login-btn" onclick="login()">
+                <i class="fas fa-sign-in-alt"></i> تسجيل الدخول
+            </button>
+            <div class="login-error" id="loginError">
+                <i class="fas fa-exclamation-circle"></i> كلمة المرور غير صحيحة
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div class="dashboard" id="dashboard">
+        <div class="header">
+            <div>
+                <div class="header-title">
+                    <i class="fas fa-utensils"></i> نظام إدارة اشتراكات المطاعم
+                </div>
+                <small style="color: #888; font-size: 0.9rem;">Restaurant Subscription Management System</small>
+            </div>
+            <div class="header-stats">
+                <div class="stat-card">
+                    <span class="stat-number" id="totalSubscriptions">0</span>
+                    <span class="stat-label">إجمالي الاشتراكات</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number" id="activeSubscriptions">0</span>
+                    <span class="stat-label">اشتراكات نشطة</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number" id="expiringSubscriptions">0</span>
+                    <span class="stat-label">تنتهي قريباً</span>
+                </div>
+            </div>
+            <button class="btn btn-primary" onclick="openAddModal()">
+                <i class="fas fa-plus-circle"></i> إضافة اشتراك جديد
+            </button>
+        </div>
+
+        <div class="table-container">
+            <div class="search-box">
+                <input type="text" class="search-input" id="searchInput" placeholder="🔍 بحث عن مطعم...">
+                <i class="fas fa-search search-icon"></i>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>اسم المطعم</th>
+                        <th>تاريخ الاشتراك</th>
+                        <th>تاريخ الانتهاء</th>
+                        <th>المدة</th>
+                        <th>السعر</th>
+                        <th>الأيام المتبقية</th>
+                        <th>الحالة</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody id="subscriptionsTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Add/Edit Modal -->
+    <div class="modal" id="subscriptionModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title" id="modalTitle">إضافة اشتراك جديد</h3>
+                <button class="close-btn" onclick="closeModal('subscriptionModal')">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form id="subscriptionForm" onsubmit="saveSubscription(event)">
+                <input type="hidden" id="editId">
+                <div class="form-group">
+                    <label class="form-label">اسم المطعم *</label>
+                    <input type="text" class="form-input" id="restaurantName" required placeholder="أدخل اسم المطعم">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">تاريخ الاشتراك *</label>
+                    <input type="date" class="form-input" id="startDate" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">المدة *</label>
+                    <select class="form-select" id="duration" required onchange="calculateEndDate()">
+                        <option value="">اختر المدة</option>
+                        <option value="1">شهر واحد</option>
+                        <option value="2">شهرين</option>
+                        <option value="3">3 شهور</option>
+                        <option value="6">6 شهور</option>
+                        <option value="12">سنة كاملة</option>
+                        <option value="custom">مدة مخصصة (بالأيام)</option>
+                    </select>
+                </div>
+                <div class="form-group" id="customDaysGroup" style="display: none;">
+                    <label class="form-label">عدد الأيام</label>
+                    <input type="number" class="form-input" id="customDays" min="1" placeholder="أدخل عدد الأيام">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">تاريخ الانتهاء</label>
+                    <input type="date" class="form-input" id="endDate" readonly>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">سعر الاشتراك *</label>
+                    <input type="number" class="form-input" id="price" required placeholder="أدخل سعر الاشتراك" step="0.01" min="0">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">ملاحظات</label>
+                    <textarea class="form-input" id="notes" rows="3" placeholder="ملاحظات إضافية (اختياري)"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;" id="saveButton">
+                    <i class="fas fa-save"></i> <span id="saveButtonText">حفظ الاشتراك</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- View Details Modal -->
+    <div class="modal" id="viewModal">
+        <div class="modal-content">
+            <div class="modal-header no-print">
+                <h3 class="modal-title">تفاصيل الاشتراك</h3>
+                <button class="close-btn" onclick="closeModal('viewModal')">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div id="viewDetails"></div>
+        </div>
+    </div>
+
+    <div id="printArea" style="display: none;"></div>
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // إعدادات Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyCQYsllG8A1gYjPrbmHF1YkXlNKbiNyV-s",
+            authDomain: "systym-b4c9e.firebaseapp.com",
+            projectId: "systym-b4c9e",
+            storageBucket: "systym-b4c9e.firebasestorage.app",
+            messagingSenderId: "270469682100",
+            appId: "1:270469682100:web:7f617a8d1fa0dbca2918e1",
+            measurementId: "G-F7RXP08VT8"
+        };
+
+        // تهيئة Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        let subscriptions = [];
+        let isSaving = false;
+
+        function login() {
+            const password = document.getElementById('passwordInput').value;
+            if (password === 'AhmEd') {
+                document.getElementById('loginScreen').style.display = 'none';
+                document.getElementById('dashboard').style.display = 'block';
+                document.getElementById('passwordInput').value = '';
+                document.getElementById('loginError').style.display = 'none';
+                loadSubscriptions();
+                showToast('تم تسجيل الدخول بنجاح 🎉', 'success');
+            } else {
+                const errorDiv = document.getElementById('loginError');
+                errorDiv.style.display = 'block';
+                document.getElementById('passwordInput').value = '';
+                document.getElementById('passwordInput').focus();
+                setTimeout(() => { errorDiv.style.display = 'none'; }, 3000);
+            }
+        }
+
+        document.getElementById('passwordInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') login();
+        });
+
+        async function loadSubscriptions() {
+            try {
+                const snapshot = await db.collection('subscriptions').orderBy('createdAt', 'desc').get();
+                subscriptions = [];
+                snapshot.forEach(doc => {
+                    subscriptions.push({ id: doc.id, ...doc.data() });
+                });
+                renderTable();
+                updateStats();
+            } catch (error) {
+                console.error('Error:', error);
+                showToast('حدث خطأ في تحميل البيانات', 'error');
+            }
+        }
+
+        function renderTable(filteredData = null) {
+            const tbody = document.getElementById('subscriptionsTable');
+            const data = filteredData || subscriptions;
+            
+            if (data.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="9" style="text-align: center; padding: 60px 20px;">
+                            <i class="fas fa-inbox" style="font-size: 4rem; color: #444; margin-bottom: 15px; display: block;"></i>
+                            <p style="color: #888; font-size: 1.1rem;">لا توجد اشتراكات حتى الآن</p>
+                            <p style="color: #666; font-size: 0.9rem;">انقر على "إضافة اشتراك جديد" للبدء</p>
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            tbody.innerHTML = data.map((sub, index) => {
+                const today = new Date(); today.setHours(0,0,0,0);
+                const endDate = new Date(sub.endDate); endDate.setHours(0,0,0,0);
+                const daysRemaining = Math.ceil((endDate - today) / (1000*60*60*24));
+                let status, statusClass, counterClass;
+                if (daysRemaining < 0) { status='منتهي'; statusClass='status-expired'; counterClass='counter-danger'; }
+                else if (daysRemaining <= 7) { status='ينتهي قريباً'; statusClass='status-expiring'; counterClass='counter-warning'; }
+                else { status='نشط'; statusClass='status-active'; counterClass=''; }
+                return `
+                    <tr>
+                        <td>${index+1}</td>
+                        <td><strong style="color:#e0e0e0;cursor:pointer" onclick="viewSubscription('${sub.id}')" onmouseover="this.style.color='#c0c0c0'" onmouseout="this.style.color='#e0e0e0'">${sub.restaurantName}</strong></td>
+                        <td>${new Date(sub.startDate).toLocaleDateString('ar-SA')}</td>
+                        <td>${endDate.toLocaleDateString('ar-SA')}</td>
+                        <td>${sub.durationText}</td>
+                        <td>${sub.price} ${sub.currency||'د.ع'}</td>
+                        <td><span class="counter ${counterClass}">${daysRemaining<0?'منتهي':daysRemaining+' يوم'}</span></td>
+                        <td><span class="status-badge ${statusClass}">${status}</span></td>
+                        <td>
+                            <div class="actions">
+                                <button class="btn btn-info btn-icon" onclick="viewSubscription('${sub.id}')" title="عرض التفاصيل"><i class="fas fa-eye"></i></button>
+                                <button class="btn btn-warning btn-icon" onclick="editSubscription('${sub.id}')" title="تعديل"><i class="fas fa-edit"></i></button>
+                                <button class="btn btn-success btn-icon" onclick="generatePDF('${sub.id}')" title="طباعة PDF"><i class="fas fa-file-pdf"></i></button>
+                                <button class="btn btn-danger btn-icon" onclick="deleteSubscription('${sub.id}')" title="حذف"><i class="fas fa-trash"></i></button>
+                            </div>
+                        </td>
+                    </tr>`;
+            }).join('');
+        }
+
+        function updateStats() {
+            const today = new Date(); today.setHours(0,0,0,0);
+            let total=subscriptions.length, active=0, expiring=0;
+            subscriptions.forEach(sub => {
+                const endDate = new Date(sub.endDate); endDate.setHours(0,0,0,0);
+                const daysRemaining = Math.ceil((endDate-today)/(1000*60*60*24));
+                if(daysRemaining>0) { active++; if(daysRemaining<=7) expiring++; }
+            });
+            animateNumber('totalSubscriptions', total);
+            animateNumber('activeSubscriptions', active);
+            animateNumber('expiringSubscriptions', expiring);
+        }
+
+        function animateNumber(elementId, target) {
+            const element = document.getElementById(elementId);
+            const start = parseInt(element.textContent)||0;
+            const duration = 500, startTime = performance.now();
+            function update(currentTime) {
+                const elapsed = currentTime-startTime;
+                const progress = Math.min(elapsed/duration, 1);
+                element.textContent = Math.floor(start+(target-start)*progress);
+                if(progress<1) requestAnimationFrame(update);
+            }
+            requestAnimationFrame(update);
+        }
+
+        let searchTimeout;
+        document.getElementById('searchInput').addEventListener('input', function(e) {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => {
+                const filtered = subscriptions.filter(sub => sub.restaurantName.toLowerCase().includes(e.target.value.toLowerCase()));
+                renderTable(filtered);
+            }, 300);
+        });
+
+        function calculateEndDate() {
+            const duration = document.getElementById('duration').value;
+            const startDate = document.getElementById('startDate').value;
+            const customDaysGroup = document.getElementById('customDaysGroup');
+            if(duration==='custom') {
+                customDaysGroup.style.display='block';
+                document.getElementById('customDays').required=true;
+                document.getElementById('endDate').value='';
+            } else {
+                customDaysGroup.style.display='none';
+                document.getElementById('customDays').required=false;
+                if(startDate&&duration) {
+                    const start=new Date(startDate), end=new Date(start);
+                    end.setMonth(end.getMonth()+parseInt(duration));
+                    document.getElementById('endDate').value=end.toISOString().split('T')[0];
+                }
+            }
+        }
+
+        document.getElementById('startDate').addEventListener('change', calculateEndDate);
+        document.getElementById('duration').addEventListener('change', calculateEndDate);
+        document.getElementById('customDays').addEventListener('input', function() {
+            if(document.getElementById('duration').value==='custom') {
+                const startDate=document.getElementById('startDate').value, days=document.getElementById('customDays').value;
+                if(startDate&&days) {
+                    const start=new Date(startDate), end=new Date(start);
+                    end.setDate(end.getDate()+parseInt(days));
+                    document.getElementById('endDate').value=end.toISOString().split('T')[0];
+                }
+            }
+        });
+
+        function openAddModal() {
+            document.getElementById('modalTitle').textContent='إضافة اشتراك جديد';
+            document.getElementById('editId').value='';
+            document.getElementById('subscriptionForm').reset();
+            document.getElementById('endDate').value='';
+            document.getElementById('customDaysGroup').style.display='none';
+            document.getElementById('saveButtonText').textContent='حفظ الاشتراك';
+            openModal('subscriptionModal');
+        }
+
+        function openModal(modalId) { document.getElementById(modalId).classList.add('show'); document.body.style.overflow='hidden'; }
+        function closeModal(modalId) { document.getElementById(modalId).classList.remove('show'); document.body.style.overflow='auto'; }
+
+        async function isDuplicateRestaurant(name, excludeId=null) {
+            const existingSub = subscriptions.find(sub => sub.restaurantName.toLowerCase()===name.toLowerCase() && sub.id!==excludeId);
+            if(existingSub) {
+                const endDate=new Date(existingSub.endDate), today=new Date(); today.setHours(0,0,0,0);
+                if(endDate>=today) return existingSub;
+            }
+            return null;
+        }
+
+        async function saveSubscription(event) {
+            event.preventDefault();
+            if(isSaving) { showToast('جاري الحفظ بالفعل...', 'warning'); return; }
+            const id=document.getElementById('editId').value;
+            const restaurantName=document.getElementById('restaurantName').value.trim();
+            const startDate=document.getElementById('startDate').value;
+            const duration=document.getElementById('duration').value;
+            const customDays=document.getElementById('customDays').value;
+            const endDate=document.getElementById('endDate').value;
+            const price=document.getElementById('price').value;
+            const notes=document.getElementById('notes').value.trim();
+            if(!id) {
+                const duplicate = await isDuplicateRestaurant(restaurantName);
+                if(duplicate) { showToast(`⚠️ المطعم "${restaurantName}" لديه اشتراك نشط بالفعل`, 'warning'); return; }
+            }
+            isSaving=true;
+            const saveButton=document.getElementById('saveButton'), saveButtonText=document.getElementById('saveButtonText');
+            const originalText=saveButtonText.textContent;
+            saveButton.disabled=true; saveButtonText.innerHTML='<span class="spinner"></span> جاري الحفظ...';
+            let durationText;
+            if(duration==='custom') durationText=`${customDays} يوم`;
+            else { const months=parseInt(duration); durationText=months===1?'شهر واحد':months===2?'شهرين':months===12?'سنة كاملة':`${months} شهور`; }
+            const subscriptionData = { restaurantName, startDate, endDate, duration, customDays:duration==='custom'?parseInt(customDays):null, durationText, price:parseFloat(price), currency:'د.ع', notes, updatedAt:firebase.firestore.FieldValue.serverTimestamp() };
+            try {
+                if(id) { await db.collection('subscriptions').doc(id).update(subscriptionData); showToast('✅ تم تحديث الاشتراك بنجاح', 'success'); }
+                else { subscriptionData.createdAt=firebase.firestore.FieldValue.serverTimestamp(); await db.collection('subscriptions').add(subscriptionData); showToast('🎉 تم إضافة الاشتراك بنجاح', 'success'); }
+                closeModal('subscriptionModal'); await loadSubscriptions();
+            } catch(error) { console.error('Error:', error); showToast('❌ حدث خطأ في حفظ الاشتراك', 'error'); }
+            finally { isSaving=false; saveButton.disabled=false; saveButtonText.textContent=originalText; }
+        }
+
+        function editSubscription(id) {
+            const subscription = subscriptions.find(s=>s.id===id);
+            if(!subscription) return;
+            document.getElementById('modalTitle').textContent='تعديل الاشتراك';
+            document.getElementById('editId').value=id;
+            document.getElementById('restaurantName').value=subscription.restaurantName;
+            document.getElementById('startDate').value=subscription.startDate;
+            document.getElementById('duration').value=subscription.duration;
+            document.getElementById('endDate').value=subscription.endDate;
+            document.getElementById('price').value=subscription.price;
+            document.getElementById('notes').value=subscription.notes||'';
+            document.getElementById('saveButtonText').textContent='تحديث الاشتراك';
+            if(subscription.duration==='custom') { document.getElementById('customDaysGroup').style.display='block'; document.getElementById('customDays').value=subscription.customDays; }
+            else document.getElementById('customDaysGroup').style.display='none';
+            openModal('subscriptionModal');
+        }
+
+        function createDetailsHTML(subscription) {
+            const today=new Date(); today.setHours(0,0,0,0);
+            const endDate=new Date(subscription.endDate); endDate.setHours(0,0,0,0);
+            const daysRemaining=Math.ceil((endDate-today)/(1000*60*60*24));
+            const startDate=new Date(subscription.startDate);
+            let statusText, statusColor;
+            if(daysRemaining<0) { statusText='منتهي الصلاحية'; statusColor='#f44336'; }
+            else if(daysRemaining<=7) { statusText='ينتهي قريباً'; statusColor='#ff9800'; }
+            else { statusText='ساري المفعول'; statusColor='#4caf50'; }
+            return `
+                <div id="detailsPrintArea" class="details-container" style="position:relative;">
+                    <div class="watermark"><i class="fas fa-utensils"></i></div>
+                    <div class="details-header">
+                        <div class="details-icon"><i class="fas fa-store"></i></div>
+                        <div class="details-restaurant-name">${subscription.restaurantName}</div>
+                        <div class="details-status" style="color:${statusColor}; margin-top:5px;">${statusText}</div>
+                    </div>
+                    <div class="details-card">
+                        <div class="details-row">
+                            <span class="details-label"><i class="fas fa-calendar-check" style="color:#c0c0c0;"></i> تاريخ الاشتراك</span>
+                            <span class="details-value">${startDate.toLocaleDateString('ar-SA',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}</span>
+                        </div>
+                        <div class="details-row">
+                            <span class="details-label"><i class="fas fa-calendar-times" style="color:#c0c0c0;"></i> تاريخ الانتهاء</span>
+                            <span class="details-value">${endDate.toLocaleDateString('ar-SA',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}</span>
+                        </div>
+                        <div class="details-row">
+                            <span class="details-label"><i class="fas fa-clock" style="color:#c0c0c0;"></i> مدة الاشتراك</span>
+                            <span class="details-value">${subscription.durationText}</span>
+                        </div>
+                        <div class="details-row">
+                            <span class="details-label"><i class="fas fa-money-bill-wave" style="color:#d4af37;"></i> قيمة الاشتراك</span>
+                            <span class="details-value price">${subscription.price} ${subscription.currency}</span>
+                        </div>
+                        <div class="details-row">
+                            <span class="details-label"><i class="fas fa-hourglass-half" style="color:#c0c0c0;"></i> الأيام المتبقية</span>
+                            <span class="details-value days" style="color:${daysRemaining<=7?'#ff9800':'#4caf50'};">${daysRemaining<0?'منتهي':daysRemaining+' يوم'}</span>
+                        </div>
+                        ${subscription.notes?`<div class="details-row"><span class="details-label"><i class="fas fa-sticky-note" style="color:#c0c0c0;"></i> ملاحظات</span><span class="details-value">${subscription.notes}</span></div>`:''}
+                    </div>
+                    <div class="details-footer">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span>تاريخ الإصدار: ${new Date().toLocaleDateString('ar-SA')}</span>
+                            <span>نظام إدارة اشتراكات المطاعم ©</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="no-print" style="text-align:center; margin-top:25px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+                    <button class="btn btn-success" onclick="generatePDF('${subscription.id}')"><i class="fas fa-file-pdf"></i> حفظ كـ PDF</button>
+                    <button class="btn btn-info" onclick="printDetails()"><i class="fas fa-print"></i> طباعة مباشرة</button>
+                    <button class="btn btn-warning" onclick="closeModal('viewModal'); editSubscription('${subscription.id}')"><i class="fas fa-edit"></i> تعديل الاشتراك</button>
+                    <button class="btn btn-danger" onclick="if(confirm('هل أنت متأكد من حذف هذا الاشتراك؟')) { deleteSubscription('${subscription.id}'); closeModal('viewModal'); }"><i class="fas fa-trash"></i> حذف الاشتراك</button>
+                </div>`;
+        }
+
+        function viewSubscription(id) {
+            const subscription = subscriptions.find(s=>s.id===id);
+            if(!subscription) return;
+            document.getElementById('viewDetails').innerHTML = createDetailsHTML(subscription);
+            openModal('viewModal');
+        }
+
+        function printDetails() {
+            const printArea=document.getElementById('printArea');
+            printArea.innerHTML = document.getElementById('detailsPrintArea').outerHTML;
+            printArea.style.display='block';
+            setTimeout(() => { window.print(); printArea.style.display='none'; printArea.innerHTML=''; }, 100);
+        }
+
+        async function generatePDF(id) {
+            const subscription = subscriptions.find(s=>s.id===id);
+            if(!subscription) return;
+            const viewModal=document.getElementById('viewModal');
+            const wasOpen=viewModal.classList.contains('show');
+            if(!wasOpen) {
+                document.getElementById('viewDetails').innerHTML = createDetailsHTML(subscription);
+                viewModal.classList.add('show');
+                await new Promise(resolve => setTimeout(resolve, 600));
+            }
+            try {
+                showToast('📸 جاري التقاط صورة الشاشة...', 'warning');
+                const detailsElement = document.getElementById('detailsPrintArea');
+                const canvas = await html2canvas(detailsElement, {
+                    backgroundColor: '#1f1f1f',
+                    scale: 3,
+                    useCORS: true,
+                    logging: false,
+                    allowTaint: true,
+                    windowWidth: detailsElement.scrollWidth,
+                    windowHeight: detailsElement.scrollHeight
+                });
+                const { jsPDF } = window.jspdf;
+                const pageWidth = 210;
+                const pageHeight = 297;
+                const margin = 10;
+                const usableWidth = pageWidth - (margin * 2);
+                const usableHeight = pageHeight - (margin * 2);
+                const imgRatio = canvas.height / canvas.width;
+                let imgWidth = usableWidth;
+                let imgHeight = imgWidth * imgRatio;
+                if (imgHeight > usableHeight) {
+                    imgHeight = usableHeight;
+                    imgWidth = imgHeight / imgRatio;
+                }
+                const x = (pageWidth - imgWidth) / 2;
+                const y = (pageHeight - imgHeight) / 2;
+                const doc = new jsPDF('p', 'mm', 'a4');
+                doc.setDrawColor(192, 192, 192);
+                doc.setLineWidth(0.5);
+                doc.rect(margin, margin, pageWidth - (margin * 2), pageHeight - (margin * 2));
+                doc.addImage(canvas.toDataURL('image/png'), 'PNG', x, y, imgWidth, imgHeight);
+                if (imgHeight > usableHeight) {
+                    let remainingHeight = imgHeight;
+                    let currentPage = 0;
+                    while (remainingHeight > 0) {
+                        if (currentPage > 0) {
+                            doc.addPage();
+                            doc.setDrawColor(192, 192, 192);
+                            doc.setLineWidth(0.5);
+                            doc.rect(margin, margin, pageWidth - (margin * 2), pageHeight - (margin * 2));
+                            doc.addImage(canvas.toDataURL('image/png'), 'PNG', x, -(currentPage * usableHeight) + y, imgWidth, imgHeight);
+                        }
+                        remainingHeight -= usableHeight;
+                        currentPage++;
+                    }
+                }
+                doc.setFontSize(7);
+                doc.setTextColor(150, 150, 150);
+                doc.text('تم الإنشاء بواسطة نظام إدارة اشتراكات المطاعم', pageWidth/2, pageHeight-5, { align: 'center' });
+                doc.save(`${subscription.restaurantName}_تفاصيل_الاشتراك.pdf`);
+                showToast('✅ تم حفظ PDF بتنسيق A4 متناسق', 'success');
+            } catch (error) {
+                console.error('Error:', error);
+                showToast('❌ حدث خطأ في إنشاء PDF', 'error');
+            } finally {
+                if(!wasOpen) { viewModal.classList.remove('show'); document.body.style.overflow='auto'; }
+            }
+        }
+
+        async function deleteSubscription(id) {
+            if(confirm('⚠️ هل أنت متأكد من حذف هذا الاشتراك؟\nلا يمكن التراجع عن هذا الإجراء.')) {
+                try { await db.collection('subscriptions').doc(id).delete(); showToast('🗑️ تم حذف الاشتراك بنجاح', 'success'); await loadSubscriptions(); }
+                catch(error) { console.error('Error:', error); showToast('❌ حدث خطأ في حذف الاشتراك', 'error'); }
+            }
+        }
+
+        function showToast(message, type='success') {
+            const toast=document.getElementById('toast');
+            toast.textContent=message;
+            toast.className=`toast toast-${type} show`;
+            clearTimeout(toast.hideTimeout);
+            toast.hideTimeout=setTimeout(() => { toast.classList.remove('show'); }, 3500);
+        }
+
+        window.addEventListener('click', function(event) {
+            if(event.target.classList.contains('modal')) { event.target.classList.remove('show'); document.body.style.overflow='auto'; }
+        });
+
+        document.addEventListener('keydown', function(event) {
+            if(event.key==='Escape') {
+                document.querySelectorAll('.modal.show').forEach(modal => { modal.classList.remove('show'); });
+                document.body.style.overflow='auto';
+            }
+        });
+
+        document.getElementById('startDate').valueAsDate = new Date();
+        loadSubscriptions();
+        setInterval(() => { if(document.getElementById('dashboard').style.display==='block') loadSubscriptions(); }, 30000);
+
+        console.log('🚀 نظام إدارة اشتراكات المطاعم جاهز');
+        console.log('🔥 متصل بـ Firebase: systym-b4c9e');
+        console.log('🔐 كلمة المرور: AhmEd');
+    </script>
+</body>
+</html>
